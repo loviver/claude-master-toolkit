@@ -1,6 +1,7 @@
 import type { RiskReason } from './types.js';
 import type { TouchedRange } from './diff.js';
 import type { TouchedSymbol } from './map.js';
+import { INDEXED_FILE } from './scope.js';
 
 /**
  * Render a structured risk reason as a one-line English string. Presentation
@@ -25,8 +26,6 @@ export function formatRationale(reasons: RiskReason[]): string[] {
   return reasons.map(formatReason);
 }
 
-// Extensions the AST index covers (ts-indexer + tree-sitter-indexer).
-const INDEXED_FILE = /\.(tsx?|jsx?|mjs|cjs|py|go|rs)$/;
 
 export interface RiskNotesInput {
   base: string;

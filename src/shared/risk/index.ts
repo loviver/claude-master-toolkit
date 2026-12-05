@@ -7,6 +7,7 @@ import { DEFAULT_RISK_CONFIG, validateConfig } from './config.js';
 import { getTouchedRanges, resolveBaseBranch } from './diff.js';
 import { isProjectIndexed, mapTouchedSymbols, type TouchedSymbol } from './map.js';
 import { qualifyId } from '../indexer/ids.js';
+import { isScorableFile, scorableRanges } from './scope.js';
 import type { RiskConfig, RiskScore, RiskSignals } from './types.js';
 import type { TouchedRange } from './diff.js';
 
@@ -86,6 +87,8 @@ export function loadRiskConfig(cwd: string = process.cwd()): RiskConfig {
     norm: { ...DEFAULT_RISK_CONFIG.norm, ...override.norm },
     tiers: { ...DEFAULT_RISK_CONFIG.tiers, ...override.tiers },
     overrides: { ...DEFAULT_RISK_CONFIG.overrides, ...override.overrides },
+    // Project globs add to the defaults: a repo never silently re-includes generated code.
+    exclude: [...DEFAULT_RISK_CONFIG.exclude, ...(override.exclude ?? [])],
   };
 
   const problems = validateConfig(merged);
@@ -148,7 +151,10 @@ export function assessRisk(opts: AssessRiskOpts = {}): RiskAssessment {
     db.close();
   }
 
-  const signals = buildSignals(touched, ranges, priorBugs);
+  // Score only hand-written source; `ranges`/`touched` stay raw for the notes.
+  const scored = scorableRanges(ranges, config.exclude);
+  const scoredTouched = touched.filter((t) => isScorableFile(t.file, config.exclude));
+  const signals = buildSignals(scoredTouched, scored, priorBugs);
   const score = scoreRisk(signals, config);
 
   return { base, worktree, indexed, signals, score, touched, ranges };

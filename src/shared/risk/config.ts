@@ -18,6 +18,7 @@ export const DEFAULT_RISK_CONFIG: RiskConfig = {
   norm: normFromRegistry(),
   tiers: { direct: 0.25, delegate: 0.6 },
   overrides: { callersHard: 15, callersCritical: 50 },
+  exclude: ['**/generated/**', '**/__generated__/**', '**/*.generated.*', '**/*.lock', '**/*.min.js'],
 };
 
 /**
@@ -47,6 +48,10 @@ export function validateConfig(config: RiskConfig): string[] {
   if (!(callersHard > 0)) problems.push(`overrides.callersHard must be > 0 (got ${callersHard})`);
   if (!(callersCritical > callersHard)) {
     problems.push(`overrides.callersCritical must be > callersHard (got ${callersCritical} vs ${callersHard})`);
+  }
+
+  if (!Array.isArray(config.exclude) || config.exclude.some((g) => typeof g !== 'string')) {
+    problems.push('exclude must be an array of glob strings');
   }
 
   return problems;
