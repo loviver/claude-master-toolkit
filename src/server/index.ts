@@ -7,6 +7,8 @@ import { existsSync } from "fs";
 import { migrate } from "../shared/db/migrate.js";
 import { ensureMigrated } from "../shared/paths/ctk-home.js";
 import { syncAll } from "./parser/index.js";
+import { getSqlite } from "../shared/db/db.js";
+import { pruneTelemetry, resolveRetention } from "../shared/db/retention.js";
 import { refreshPricingFromLiteLLM } from "../shared/pricing.js";
 import { startWatcher } from "./parser/watcher.js";
 import { sessionsRoutes } from "./routes/sessions.js";
@@ -97,9 +99,12 @@ export async function startServer(port: number = 3200): Promise<void> {
 
   // Background sync (fire-and-forget)
   syncAll()
-    .then((r) =>
-      console.log(`[ctk] Synced ${r.files} files, ${r.sessions} sessions`),
-    )
+    .then((r) => {
+      console.log(`[ctk] Synced ${r.files} files, ${r.sessions} sessions`);
+      const db = getSqlite();
+      const pruned = pruneTelemetry(db, resolveRetention(db));
+      console.log(`[ctk] Retention: pruned ${pruned.turnContent} transcript rows, ${pruned.tokenEvents} events`);
+    })
     .catch(console.error);
 }
 

@@ -19,6 +19,7 @@ import { skillRegistryCommand } from "./commands/skill-registry.js";
 import { planCommand } from "./commands/plan.js";
 import { orchestrateCommand } from "./commands/orchestrate.js";
 import { riskCommand } from "./commands/risk.js";
+import { dbPruneCommand } from "./commands/db.js";
 import {
   indexBuildCommand,
   indexFindCommand,
@@ -166,6 +167,15 @@ program
   .option("--base <ref>", "Base ref to diff against (default: origin HEAD or main)")
   .option("--committed", "Measure committed changes only (default also counts uncommitted and untracked files)")
   .action(riskCommand);
+
+const db = program.command("db").description("Maintain the local ctk database");
+
+db
+  .command("prune")
+  .description("Apply telemetry retention (transcript text 14d, telemetry 90d; settings telemetry.contentDays|otherDays)")
+  .option("--dry-run", "Count what would be deleted without deleting")
+  .option("--vacuum", "Rewrite the file afterwards to return space to disk (blocks hook writes while it runs)")
+  .action(dbPruneCommand);
 
 program
   .command("slice <file> <symbol>")
