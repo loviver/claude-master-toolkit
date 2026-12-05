@@ -64,3 +64,21 @@ describe('pre-tool-use: symbol grep hint (bash runtime)', () => {
     expect(r.status).toBe(2);
   });
 });
+
+describe('bash-guard with a stale install (no symbol-hint.sh next to it)', () => {
+  it('allows the command silently', () => {
+    const { copyFileSync } = require('fs') as typeof import('fs');
+    const dir = mkdtempSync(join(tmpdir(), 'ctk-stale-guard-'));
+    try {
+      copyFileSync(resolve(__dirname, '../../../../claude-dist/hooks/guards/bash-guard.sh'), join(dir, 'bash-guard.sh'));
+      const r = spawnSync('bash', [join(dir, 'bash-guard.sh')], {
+        input: JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'grep -rn assessRisk src' } }),
+        encoding: 'utf8',
+      });
+      expect(r.status).toBe(0);
+      expect(r.stdout.trim()).toBe('');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

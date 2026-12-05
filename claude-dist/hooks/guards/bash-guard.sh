@@ -14,7 +14,9 @@ COMMAND="$(echo "$INPUT" | jq -r '.tool_input.command // ""')"
 if ! echo "$COMMAND" | grep -qE '(^|[[:space:]|;&(])git[[:space:]]+commit\b'; then
   # Cheap pre-filter: most Bash calls never grep, so skip the extra process.
   [[ "$COMMAND" =~ (^|[[:space:]\;\&])(grep|rg)[[:space:]] ]] || exit 0
-  exec bash "$(dirname "${BASH_SOURCE[0]}")/symbol-hint.sh" <<< "$INPUT"
+  HINT="$(dirname "${BASH_SOURCE[0]}")/symbol-hint.sh"
+  [[ -f "$HINT" ]] || exit 0  # install from before the hint existed: stay silent
+  exec bash "$HINT" <<< "$INPUT"
 fi
 
 # Patterns we block (case-insensitive). Aligned with CLAUDE.md rule.
