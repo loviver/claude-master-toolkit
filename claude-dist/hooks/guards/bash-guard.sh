@@ -12,6 +12,8 @@ COMMAND="$(echo "$INPUT" | jq -r '.tool_input.command // ""')"
 # Only inspect git-commit invocations. Detect both direct and piped forms.
 # Anything else may still earn a non-blocking ctk hint (symbol grep → ctk understand).
 if ! echo "$COMMAND" | grep -qE '(^|[[:space:]|;&(])git[[:space:]]+commit\b'; then
+  # Cheap pre-filter: most Bash calls never grep, so skip the extra process.
+  [[ "$COMMAND" =~ (^|[[:space:]\;\&])(grep|rg)[[:space:]] ]] || exit 0
   exec bash "$(dirname "${BASH_SOURCE[0]}")/symbol-hint.sh" <<< "$INPUT"
 fi
 
