@@ -5,12 +5,13 @@ import { registerTools } from './tools.js';
 import { closeSharedDb } from './handlers.js';
 import { ensureMigrated } from '../shared/paths/ctk-home.js';
 import { CTK_VERSION } from '../shared/version.js';
+import { SERVER_INSTRUCTIONS } from './instructions.js';
 
 async function main(): Promise<void> {
   ensureMigrated();
   const server = new McpServer(
     { name: 'ctk', version: CTK_VERSION },
-    { capabilities: { tools: {} } },
+    { capabilities: { tools: {} }, instructions: SERVER_INSTRUCTIONS },
   );
 
   registerTools(server);
