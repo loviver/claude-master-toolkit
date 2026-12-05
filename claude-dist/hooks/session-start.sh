@@ -52,17 +52,21 @@ context_guardian() {
 
 ctk_reminder() {
   command -v ctk >/dev/null 2>&1 || return 0
-  echo "ctk MCP active — tools: ctk_map (start here), ctk_understand, ctk_find, ctk_deps, ctk_callers, ctk_slice, ctk_recall, ctk_record, ctk_brief_read, ctk_brief_validate. Prefer over Read. Use /delegate for Agent calls."
+  # Only advertise the code index where one exists; via Bash it needs no tool loading.
+  ctk_lib_init_done "${CLAUDE_PROJECT_DIR:-$PWD}" || return 0
+  echo "ctk code index ready (Bash, any subdir): \`ctk understand <Symbol>\` = signature+body+deps+callers in ~2 KB; \`ctk index callers <Symbol>\`; \`ctk index map --focus <path>\`. Cheaper than grep+sed+cat for code symbols."
 }
 
 pandorica_reminder() {
   command -v ctk >/dev/null 2>&1 || return 0
-  local recent
-  recent="$(ctk --json mem trace --limit 3 2>/dev/null || true)"
-  echo "Pandorica v2 active — mem_* tools: mem_save / mem_recall / mem_context / mem_get / mem_trace / mem_session. SAVE PROACTIVELY after decisions, bugfixes, non-obvious discoveries."
-  if [[ -n "$recent" ]]; then
-    printf '   Recent memories (this project): %s\n' "$(echo "$recent" | head -c 300)"
+  local project="${CLAUDE_PROJECT_DIR:-$PWD}" titles=""
+  if command -v jq >/dev/null 2>&1; then
+    titles="$(ctk --json mem trace --limit 3 --project-path "$project" 2>/dev/null \
+      | jq -r '.data.memories[]?.title // empty' 2>/dev/null | sed 's/^/  - /' || true)"
   fi
+  echo "Pandorica memory: mem_recall before re-investigating; mem_save after decisions, bugfixes, non-obvious findings."
+  [[ -n "$titles" ]] && printf 'Recent memories (this project):\n%s\n' "$titles"
+  return 0
 }
 
 # Heal a wiped (schema bump) or outdated index before the agent queries it.

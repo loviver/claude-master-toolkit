@@ -67,15 +67,28 @@ export const sessionStartHandler: HookHandler = (e) => {
   }
 
   if (ctkAvailable()) {
-    out.push(
-      'ctk MCP active — tools: ctk_map (start here), ctk_understand, ctk_find, ctk_deps, ctk_callers, ctk_slice, ctk_recall, ctk_record, ctk_brief_read, ctk_brief_validate. Prefer over Read.' + (e.agent === 'claude-code' ? ' Use /delegate for Agent calls.' : ''),
-    );
-    const recent = ctkOut(['--json', 'mem', 'trace', '--limit', '3']);
-    let p =
-      'Pandorica v2 active — mem_* tools: mem_save / mem_recall / mem_context / mem_get / mem_trace / mem_session. SAVE PROACTIVELY after decisions, bugfixes, non-obvious discoveries.';
-    if (recent) p += `\n   Recent memories (this project): ${recent.slice(0, 300)}`;
-    out.push(p);
+    // Only advertise the code index where one exists; via Bash it needs no tool loading.
+    if (existsSync(join(e.cwd, '.ctk', 'init.marker'))) {
+      out.push(
+        'ctk code index ready (Bash, any subdir): `ctk understand <Symbol>` = signature+body+deps+callers in ~2 KB; ' +
+          '`ctk index callers <Symbol>`; `ctk index map --focus <path>`. Cheaper than grep+sed+cat for code symbols.',
+      );
+    }
+    out.push('Pandorica memory: mem_recall before re-investigating; mem_save after decisions, bugfixes, non-obvious findings.');
+    const titles = recentMemoryTitles(ctkOut(['--json', 'mem', 'trace', '--limit', '3', '--project-path', e.cwd]));
+    if (titles.length) out.push(['Recent memories (this project):', ...titles.map((t) => `  - ${t}`)].join('\n'));
   }
 
   return out.length ? { kind: 'context', text: out.join('\n') } : { kind: 'noop' };
 };
+
+/** Titles out of `ctk --json mem trace`; anything unparsable yields none. */
+export function recentMemoryTitles(json: string | null | undefined): string[] {
+  if (!json) return [];
+  try {
+    const parsed = JSON.parse(json) as { data?: { memories?: Array<{ title?: unknown }> } };
+    return (parsed.data?.memories ?? []).map((m) => m.title).filter((t): t is string => typeof t === 'string');
+  } catch {
+    return [];
+  }
+}
