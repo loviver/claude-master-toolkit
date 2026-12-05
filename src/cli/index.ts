@@ -279,11 +279,13 @@ index
   )
   .option("--exported", "Only exported symbols")
   .option("--file <path>", "Pin to a definition by exact path or path suffix")
+  .option("--cwd <dir>", "Start dir to find the indexed project from (default: cwd, climbing to the indexed root)")
   .action(indexFindCommand);
 
 index
   .command("deps <file>")
   .description("Show deps + exports of a file")
+  .option("--cwd <dir>", "Start dir to find the indexed project from (default: cwd, climbing to the indexed root)")
   .action(indexDepsCommand);
 
 index
@@ -291,6 +293,7 @@ index
   .description("Who calls / references this symbol")
   .option("--file <path>", "Pin to a definition by exact path or path suffix")
   .option("--include <kind>", "calls|refs|all (default all)")
+  .option("--cwd <dir>", "Start dir to find the indexed project from (default: cwd, climbing to the indexed root)")
   .action(indexCallersCommand);
 
 index
@@ -298,6 +301,7 @@ index
   .description("Repo map: top symbols by PageRank, cut to a token budget")
   .option("--focus <items>", "Comma-separated files or symbols to center the map on")
   .option("--budget <tokens>", "Approximate token budget (default 1024)")
+  .option("--cwd <dir>", "Start dir to find the indexed project from (default: cwd, climbing to the indexed root)")
   .action(indexMapCommand);
 
 program
@@ -306,6 +310,7 @@ program
     "Intent-based: combines find + slice + deps + callers in one JSON",
   )
   .option("--file <path>", "Pin to a definition by exact path or path suffix")
+  .option("--cwd <dir>", "Start dir to find the indexed project from (default: cwd, climbing to the indexed root)")
   .action(understandCommand);
 
 program

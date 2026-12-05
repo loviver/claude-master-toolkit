@@ -1,6 +1,6 @@
 import { execFileSync } from "child_process";
 import { readFileSync, existsSync } from "fs";
-import { join } from "path";
+import { join, resolve as resolvePath } from "path";
 import { homedir } from "os";
 import { readMainModel, resolveAgentId } from "../shared/agents/resolve.js";
 import { resolveModel } from "../shared/models/router.js";
@@ -13,7 +13,6 @@ import {
   findSymbol,
   getDeps,
   getCallers,
-  projectIndexed,
   understand,
   rawSlice,
   recordFinding,
@@ -23,6 +22,7 @@ import {
   type FindOpts,
 } from "../shared/indexer/queries.js";
 import { repoMap } from "../shared/indexer/repo-map.js";
+import { resolveIndexedProject } from "../shared/indexer/project-root.js";
 import type {
   FindingType,
   RecallOpts,
@@ -128,12 +128,14 @@ function withIndex<T>(
   cwd: string | undefined,
   fn: (db: ReturnType<typeof openDb>, project: string) => T,
 ): T | ReturnType<typeof errorResult> {
-  const project = PROJECT_PATH(cwd);
-  return withDb((db) =>
-    projectIndexed(db, project)
+  const start = PROJECT_PATH(cwd);
+  return withDb((db) => {
+    // Climb from a package subdir to the root the index was built at.
+    const project = resolveIndexedProject(db, start);
+    return project
       ? fn(db, project)
-      : errorResult(`project not indexed (or index outdated): run ctk index build --path ${project}`),
-  );
+      : errorResult(`project not indexed (or index outdated): run ctk index build --path ${start}`);
+  });
 }
 
 const rawHandlers = {
@@ -170,8 +172,8 @@ const rawHandlers = {
     );
   },
 
-  ctk_slice(args: { file: string; symbol: string }) {
-    const content = rawSlice(args.file, args.symbol);
+  ctk_slice(args: { file: string; symbol: string; cwd?: string }) {
+    const content = rawSlice(resolvePath(PROJECT_PATH(args.cwd), args.file), args.symbol);
     if (content === null)
       return errorResult(
         `slice: symbol '${args.symbol}' not found in ${args.file}`,

@@ -112,6 +112,7 @@ export function registerTools(server: McpServer): void {
       inputSchema: {
         file: z.string(),
         symbol: z.string(),
+        cwd: z.string().optional(),
       },
     },
     async (args) => handlers.ctk_slice(args),

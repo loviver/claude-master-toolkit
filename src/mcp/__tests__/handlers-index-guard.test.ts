@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { mkdtempSync, rmSync } from 'fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
 import { handlers, closeSharedDb } from '../handlers.js';
@@ -59,5 +59,34 @@ describe('index guard — an unindexed project is an error, not an empty answer'
     db.close();
     const res = handlers.ctk_map({ cwd: PROJECT, budget: 100 }) as { content: Array<{ text: string }> };
     expect(parse(res).files).toEqual([{ file: 'a.ts', symbols: [{ symbol: 'run', kind: 'function', signature: 'run()' }] }]);
+  });
+});
+
+describe('project resolution — a subdirectory climbs to the indexed root', () => {
+  it('ctk_find from /proj/packages/x reads the /proj index', () => {
+    markIndexed();
+    const res = handlers.ctk_find({ name: 'x', cwd: `${PROJECT}/packages/x` }) as {
+      isError?: boolean;
+      content: Array<{ text: string }>;
+    };
+    expect(res.isError).toBeUndefined();
+    expect(parse(res)).toEqual({ matches: [] });
+  });
+});
+
+describe('ctk_slice — relative file resolves against cwd', () => {
+  it('reads the file from the given cwd, not the MCP process cwd', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ctk-slice-'));
+    try {
+      writeFileSync(join(dir, 'a.ts'), 'export function hello() {\n  return 1;\n}\n');
+      const res = handlers.ctk_slice({ file: 'a.ts', symbol: 'hello', cwd: dir }) as {
+        isError?: boolean;
+        content: Array<{ text: string }>;
+      };
+      expect(res.isError).toBeUndefined();
+      expect(parse(res).content).toContain('return 1');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
