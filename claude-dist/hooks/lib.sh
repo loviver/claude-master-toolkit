@@ -159,5 +159,11 @@ ctk_lib_counter_reset() {
 ctk_lib_purge_stale_state() {
   local days="${1:-7}" dir
   dir="$(ctk_lib_state_dir)"
-  find "$dir" -maxdepth 1 -type f -name '*.warned' -mtime "+${days}" -delete 2>/dev/null || true
+  # Flat per-session markers written by user-prompt-submit (.warned) and stop (.nagged).
+  find "$dir" -maxdepth 1 -type f \( -name '*.warned' -o -name '*.nagged' \) \
+    -mtime "+${days}" -delete 2>/dev/null || true
+  # Per-session counter dirs (ctk_lib_counter_file): only UUID-named dirs, never ctk data dirs.
+  find "$dir" -mindepth 1 -maxdepth 1 -type d \
+    -regextype posix-extended -regex '.*/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}' \
+    -mtime "+${days}" -exec rm -rf {} + 2>/dev/null || true
 }
