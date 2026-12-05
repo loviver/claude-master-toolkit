@@ -12,6 +12,7 @@ import { assertIndexWritable, openDb } from '../../shared/indexer/db-raw.js';
 import { findSymbol, getDeps, getCallers } from '../../shared/indexer/queries.js';
 import { qualifyId, parseQualifiedId } from '../../shared/indexer/ids.js';
 import { repoMap } from '../../shared/indexer/repo-map.js';
+import { resolveIndexedProject } from '../../shared/indexer/project-root.js';
 
 function hashFile(path: string): string {
   return createHash('sha1').update(readFileSync(path)).digest('hex').slice(0, 16);
@@ -227,49 +228,53 @@ export async function indexBuildCommand(
   process.exit(0);
 }
 
-export function indexFindCommand(name: string, opts: { kind?: string; exported?: boolean; file?: string }): void {
+/**
+ * Index lookups run from wherever the shell is (often a package subdir): climb to
+ * the indexed root, and fail loudly instead of answering an empty list.
+ */
+export function withIndexedProject(cwd: string | undefined, fn: (db: ReturnType<typeof openDb>, project: string) => void): void {
   const db = openDb();
   try {
-    const matches = findSymbol(db, process.cwd(), name, opts);
-    output({ matches });
+    const start = cwd ?? process.env['CTK_PROJECT_PATH'] ?? process.cwd();
+    const project = resolveIndexedProject(db, start);
+    if (!project) {
+      outputError(`no ctk index at or above ${resolve(start)}: run 'ctk index build' at the repo root`);
+      return;
+    }
+    fn(db, project);
   } finally {
     db.close();
     process.exit(0);
   }
 }
 
-export function indexDepsCommand(file: string): void {
-  const db = openDb();
-  try {
-    const result = getDeps(db, process.cwd(), file);
-    output(result);
-  } finally {
-    db.close();
-    process.exit(0);
-  }
+export function indexFindCommand(
+  name: string,
+  opts: { kind?: string; exported?: boolean; file?: string; cwd?: string },
+): void {
+  withIndexedProject(opts.cwd, (db, project) => {
+    output({ matches: findSymbol(db, project, name, opts) });
+  });
 }
 
-export function indexMapCommand(opts: { focus?: string; budget?: string } = {}): void {
-  const db = openDb();
-  try {
+export function indexDepsCommand(file: string, opts: { cwd?: string } = {}): void {
+  withIndexedProject(opts.cwd, (db, project) => {
+    output(getDeps(db, project, file));
+  });
+}
+
+export function indexMapCommand(opts: { focus?: string; budget?: string; cwd?: string } = {}): void {
+  withIndexedProject(opts.cwd, (db, project) => {
     const focus = opts.focus?.split(',').map((f) => f.trim()).filter(Boolean);
-    output(repoMap(db, process.cwd(), { focus, budget: opts.budget ? Number(opts.budget) : undefined }));
-  } finally {
-    db.close();
-    process.exit(0);
-  }
+    output(repoMap(db, project, { focus, budget: opts.budget ? Number(opts.budget) : undefined }));
+  });
 }
 
 export function indexCallersCommand(
   name: string,
-  opts: { file?: string; include?: 'calls' | 'refs' | 'all' } = {},
+  opts: { file?: string; include?: 'calls' | 'refs' | 'all'; cwd?: string } = {},
 ): void {
-  const db = openDb();
-  try {
-    const result = getCallers(db, process.cwd(), name, { file: opts.file, include: opts.include });
-    output(result);
-  } finally {
-    db.close();
-    process.exit(0);
-  }
+  withIndexedProject(opts.cwd, (db, project) => {
+    output(getCallers(db, project, name, { file: opts.file, include: opts.include }));
+  });
 }

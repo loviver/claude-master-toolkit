@@ -1,11 +1,5 @@
-import { execFileSync } from "child_process";
-import { readFileSync, existsSync } from "fs";
-import { join } from "path";
-import { homedir } from "os";
-import { readMainModel, resolveAgentId } from "../shared/agents/resolve.js";
-import { resolveModel } from "../shared/models/router.js";
+import { resolve as resolvePath } from "path";
 import { openDb } from "../shared/indexer/db-raw.js";
-import { ctkPaths } from "../shared/paths/ctk-home.js";
 import { assessRisk } from "../shared/risk/index.js";
 import { riskNotes } from "../shared/risk/format.js";
 import { memHandlers } from "./mem-tools.js";
@@ -13,7 +7,6 @@ import {
   findSymbol,
   getDeps,
   getCallers,
-  projectIndexed,
   understand,
   rawSlice,
   recordFinding,
@@ -23,6 +16,7 @@ import {
   type FindOpts,
 } from "../shared/indexer/queries.js";
 import { repoMap } from "../shared/indexer/repo-map.js";
+import { resolveIndexedProject } from "../shared/indexer/project-root.js";
 import type {
   FindingType,
   RecallOpts,
@@ -99,14 +93,6 @@ function withTrace<T extends Record<string, (...args: any[]) => unknown>>(h: T):
 const PROJECT_PATH = (cwd?: string) =>
   cwd ?? process.env["CTK_PROJECT_PATH"] ?? process.cwd();
 
-function readModelPreference(): string {
-  const prefFile = ctkPaths.modelPref();
-  try {
-    if (existsSync(prefFile)) return readFileSync(prefFile, "utf-8").trim();
-  } catch {}
-  return "inherit";
-}
-
 function jsonResult(data: unknown) {
   return {
     content: [{ type: "text" as const, text: JSON.stringify(data) }],
@@ -128,12 +114,14 @@ function withIndex<T>(
   cwd: string | undefined,
   fn: (db: ReturnType<typeof openDb>, project: string) => T,
 ): T | ReturnType<typeof errorResult> {
-  const project = PROJECT_PATH(cwd);
-  return withDb((db) =>
-    projectIndexed(db, project)
+  const start = PROJECT_PATH(cwd);
+  return withDb((db) => {
+    // Climb from a package subdir to the root the index was built at.
+    const project = resolveIndexedProject(db, start);
+    return project
       ? fn(db, project)
-      : errorResult(`project not indexed (or index outdated): run ctk index build --path ${project}`),
-  );
+      : errorResult(`project not indexed (or index outdated): run ctk index build --path ${start}`);
+  });
 }
 
 const rawHandlers = {
@@ -170,8 +158,8 @@ const rawHandlers = {
     );
   },
 
-  ctk_slice(args: { file: string; symbol: string }) {
-    const content = rawSlice(args.file, args.symbol);
+  ctk_slice(args: { file: string; symbol: string; cwd?: string }) {
+    const content = rawSlice(resolvePath(PROJECT_PATH(args.cwd), args.file), args.symbol);
     if (content === null)
       return errorResult(
         `slice: symbol '${args.symbol}' not found in ${args.file}`,
@@ -240,60 +228,7 @@ const rawHandlers = {
     }
   },
 
-  ctk_model(args: { phase: string; agent?: string }) {
-    const pref = readModelPreference();
-    let agent;
-    try {
-      agent = resolveAgentId(args.agent);
-    } catch (err) {
-      return errorResult((err as Error).message);
-    }
-    const model = resolveModel({ agent, current: readMainModel(agent), pref, phase: args.phase });
-    return jsonResult({ model, pref, phase: args.phase, agent });
-  },
-
-  ctk_git_log(args: { count?: number; cwd?: string }) {
-    const n = String(args.count ?? 10);
-    const cwd = args.cwd ?? process.cwd();
-    try {
-      const result = execFileSync(
-        "git",
-        ["log", "--oneline", "--decorate", "-n", n],
-        { encoding: "utf-8", stdio: ["pipe", "pipe", "pipe"], cwd },
-      );
-      return jsonResult({ log: result.trim() });
-    } catch {
-      return errorResult("git-log: not a git repo or git not found");
-    }
-  },
-
   ...memHandlers,
-
-  ctk_git_changed(args: { cwd?: string }) {
-    const cwd = args.cwd ?? process.cwd();
-    try {
-      let base: string;
-      try {
-        base = execFileSync(
-          "git",
-          ["symbolic-ref", "--short", "refs/remotes/origin/HEAD"],
-          { encoding: "utf-8", stdio: ["pipe", "pipe", "pipe"], cwd },
-        )
-          .trim()
-          .replace("origin/", "");
-      } catch {
-        base = "main";
-      }
-      const result = execFileSync(
-        "git",
-        ["diff", "--stat", `${base}...HEAD`],
-        { encoding: "utf-8", stdio: ["pipe", "pipe", "pipe"], cwd },
-      );
-      return jsonResult({ base, diff: result.trim() });
-    } catch {
-      return errorResult("git-changed: not a git repo or no base branch");
-    }
-  },
 };
 
 export const handlers = withTrace(rawHandlers);

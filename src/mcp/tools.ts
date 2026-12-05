@@ -2,6 +2,9 @@ import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { handlers } from './handlers.js';
 
+// Claude Code loads these upfront even under tool search: agents use them every session.
+const ALWAYS_LOAD = { 'anthropic/alwaysLoad': true } as const;
+
 // workflow-tools pulls drizzle-orm (~250 ms of the MCP cold start) and only wf_* calls need it,
 // so it is imported on first use. Needs `splitting: true` on the mcp entry (tsup.config.ts):
 // without it the bundler hoists drizzle's import back to the top of dist/mcp.js.
@@ -15,6 +18,7 @@ export function registerTools(server: McpServer): void {
   server.registerTool(
     'ctk_understand',
     {
+      _meta: ALWAYS_LOAD,
       annotations: { readOnlyHint: true },
       description:
         'Intent-based symbol intelligence. Returns signature + body + deps + callers in ONE call. ' +
@@ -69,6 +73,7 @@ export function registerTools(server: McpServer): void {
   server.registerTool(
     'ctk_callers',
     {
+      _meta: ALWAYS_LOAD,
       annotations: { readOnlyHint: true },
       description:
         'Reverse lookup from the index. `callers` = call edges (calls, `new`, JSX usage); `referrers` = non-call usage ' +
@@ -112,6 +117,7 @@ export function registerTools(server: McpServer): void {
       inputSchema: {
         file: z.string(),
         symbol: z.string(),
+        cwd: z.string().optional(),
       },
     },
     async (args) => handlers.ctk_slice(args),
@@ -208,6 +214,7 @@ export function registerTools(server: McpServer): void {
   server.registerTool(
     'mem_save',
     {
+      _meta: ALWAYS_LOAD,
       description:
         'Pandorica — save a memory. USE PROACTIVELY after decisions, bugfixes, conventions, non-obvious discoveries, ' +
         'user preferences. Reuse `topic_key` to upsert an evolving topic instead of duplicating it.',
@@ -231,6 +238,7 @@ export function registerTools(server: McpServer): void {
   server.registerTool(
     'mem_recall',
     {
+      _meta: ALWAYS_LOAD,
       annotations: { readOnlyHint: true },
       description: 'Pandorica — search memories (full-text + semantic). Search BEFORE re-investigating something.',
       inputSchema: {

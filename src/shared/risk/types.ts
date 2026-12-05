@@ -41,6 +41,8 @@ export interface RiskConfig {
     /** A single symbol with more callers than this floors the tier at DELEGATE. */
     callersCritical: number;
   };
+  /** Globs (repo-relative) left out of spread/churn/symbols, on top of non-source files. */
+  exclude: string[];
 }
 
 /**

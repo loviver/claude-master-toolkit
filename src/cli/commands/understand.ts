@@ -1,22 +1,19 @@
 import { output, outputError } from '../../shared/output.js';
-import { openDb } from '../../shared/indexer/db-raw.js';
 import { understand } from '../../shared/indexer/queries.js';
+import { withIndexedProject } from './indexer.js';
 
 /**
  * Intent-based combined tool. Replaces chaining of:
  *   ctk index find + ctk slice + ctk index deps + ctk index callers
  * Returns signature + body + deps + callers in one JSON payload.
  */
-export function understandCommand(name: string, opts: { file?: string } = {}): void {
-  const db = openDb();
-  try {
-    const result = understand(db, process.cwd(), name, { file: opts.file });
+export function understandCommand(name: string, opts: { file?: string; cwd?: string } = {}): void {
+  withIndexedProject(opts.cwd, (db, project) => {
+    const result = understand(db, project, name, { file: opts.file });
     if (!result) {
-      outputError(`understand: symbol '${name}' not found. Run 'ctk index build' first.`);
+      outputError(`understand: symbol '${name}' not found in the index of ${project}`);
+      return;
     }
     output(result);
-  } finally {
-    db.close();
-    process.exit(0);
-  }
+  });
 }

@@ -28,6 +28,24 @@ export function markNagged(e: HookEvent): void {
   writeFileSync(join(dir, 'nagged'), '');
 }
 
+/** Per-session numeric counter (e.g. hints shown). Missing or garbage reads as 0. */
+export function readCounter(e: HookEvent, name: string): number {
+  try {
+    const n = Number(readFileSync(join(stateDir(e), `counter-${name}`), 'utf8'));
+    return Number.isFinite(n) ? n : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function bumpCounter(e: HookEvent, name: string): number {
+  const next = readCounter(e, name) + 1;
+  const dir = stateDir(e);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, `counter-${name}`), String(next));
+  return next;
+}
+
 export function purgeSession(e: HookEvent): void {
   rmSync(stateDir(e), { recursive: true, force: true });
 }

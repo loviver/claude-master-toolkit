@@ -210,8 +210,17 @@ describe('SessionStart on Codex', () => {
     process.env['PATH'] = `${join(tmp, 'bin')}:${saved['PATH']}`;
     const r = await sessionStartHandler(ev({ event: 'SessionStart', source: 'startup' }));
     const t = (r as { text: string }).text;
-    expect(t).toContain('ctk MCP active');
+    expect(t).toContain('Pandorica memory');
     expect(t).not.toContain('Context Guardian');
     expect(t).not.toContain('/delegate');
+  });
+});
+
+describe('recentMemoryTitles', () => {
+  it('extracts titles and tolerates garbage', async () => {
+    const { recentMemoryTitles } = await import('../session-start.js');
+    expect(recentMemoryTitles('{"ok":true,"data":{"memories":[{"title":"a"},{"title":"b"}]}}')).toEqual(['a', 'b']);
+    expect(recentMemoryTitles('not json')).toEqual([]);
+    expect(recentMemoryTitles(undefined)).toEqual([]);
   });
 });

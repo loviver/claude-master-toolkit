@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.9.0
+
+### Added
+- `ctk db prune [--dry-run] [--vacuum]` and automatic retention after each server startup sync: full transcript text (`turn_content`) is kept 14 days, per-turn telemetry (`token_events`, `turn_tool_calls`, `turn_file_changes`, `turn_hooks`) 90 days. Tunable with the settings `telemetry.contentDays` / `telemetry.otherDays`. Session totals (cost history, statusline) are never pruned.
+- PreToolUse hint: a Bash `grep`/`rg` for one camel/Pascal-case identifier in an indexed project suggests `ctk understand` / `ctk index callers` (max 3 per session, `CTK_HOOK_SYMBOL_HINT=0` disables).
+- MCP server `instructions`, and `_meta["anthropic/alwaysLoad"]` on `ctk_understand`, `ctk_callers`, `mem_recall` and `mem_save` so Claude Code tool search does not defer them.
+- `.ctk/risk.json` accepts `exclude` globs, added to the defaults.
+
+### Changed
+- `ctk risk` scores only hand-written source: docs, config, CI files, lockfiles and generated code no longer count toward spread, churn or touched symbols.
+- The SessionStart reminder names the CLI commands usable from Bash, only in indexed projects, and lists the titles of this project's 3 newest memories instead of 300 bytes of raw JSON from every project.
+- `claude-dist/CLAUDE.md` went from 9.4 KB to 1.5 KB and `persona.md` from 2.2 KB to 0.5 KB; the hook, model-routing and risk reference moved to `docs/hooks.md`.
+
+### Fixed
+- `ctk understand` and `ctk index find|deps|callers|map` returned nothing when run from a subdirectory. CLI and MCP now climb to the nearest indexed ancestor (`--cwd` overrides) and fail with the fix when there is none. `ctk_slice` accepts `cwd`.
+- The stale-state purge only removed `*.warned`: `.nagged` markers and per-session counter dirs accumulated forever.
+
+### Removed
+- Unregistered MCP handlers `ctk_model`, `ctk_git_log`, `ctk_git_changed`.
+
 ## 0.8.0
 
 ### Changed

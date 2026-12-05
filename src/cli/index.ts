@@ -19,6 +19,7 @@ import { skillRegistryCommand } from "./commands/skill-registry.js";
 import { planCommand } from "./commands/plan.js";
 import { orchestrateCommand } from "./commands/orchestrate.js";
 import { riskCommand } from "./commands/risk.js";
+import { dbPruneCommand } from "./commands/db.js";
 import {
   indexBuildCommand,
   indexFindCommand,
@@ -167,6 +168,15 @@ program
   .option("--committed", "Measure committed changes only (default also counts uncommitted and untracked files)")
   .action(riskCommand);
 
+const db = program.command("db").description("Maintain the local ctk database");
+
+db
+  .command("prune")
+  .description("Apply telemetry retention (transcript text 14d, telemetry 90d; settings telemetry.contentDays|otherDays)")
+  .option("--dry-run", "Count what would be deleted without deleting")
+  .option("--vacuum", "Rewrite the file afterwards to return space to disk (blocks hook writes while it runs)")
+  .action(dbPruneCommand);
+
 program
   .command("slice <file> <symbol>")
   .description("Extract a symbol block from a file (function/class/type)")
@@ -269,11 +279,13 @@ index
   )
   .option("--exported", "Only exported symbols")
   .option("--file <path>", "Pin to a definition by exact path or path suffix")
+  .option("--cwd <dir>", "Start dir to find the indexed project from (default: cwd, climbing to the indexed root)")
   .action(indexFindCommand);
 
 index
   .command("deps <file>")
   .description("Show deps + exports of a file")
+  .option("--cwd <dir>", "Start dir to find the indexed project from (default: cwd, climbing to the indexed root)")
   .action(indexDepsCommand);
 
 index
@@ -281,6 +293,7 @@ index
   .description("Who calls / references this symbol")
   .option("--file <path>", "Pin to a definition by exact path or path suffix")
   .option("--include <kind>", "calls|refs|all (default all)")
+  .option("--cwd <dir>", "Start dir to find the indexed project from (default: cwd, climbing to the indexed root)")
   .action(indexCallersCommand);
 
 index
@@ -288,6 +301,7 @@ index
   .description("Repo map: top symbols by PageRank, cut to a token budget")
   .option("--focus <items>", "Comma-separated files or symbols to center the map on")
   .option("--budget <tokens>", "Approximate token budget (default 1024)")
+  .option("--cwd <dir>", "Start dir to find the indexed project from (default: cwd, climbing to the indexed root)")
   .action(indexMapCommand);
 
 program
@@ -296,6 +310,7 @@ program
     "Intent-based: combines find + slice + deps + callers in one JSON",
   )
   .option("--file <path>", "Pin to a definition by exact path or path suffix")
+  .option("--cwd <dir>", "Start dir to find the indexed project from (default: cwd, climbing to the indexed root)")
   .action(understandCommand);
 
 program
